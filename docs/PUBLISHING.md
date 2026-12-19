@@ -86,7 +86,9 @@ Release VSIXes are built by [.github/workflows/release.yml](../.github/workflows
 
 ### CI trigger
 
-Run `pnpm run bump:patch --message "Short release note"` and `cargo check -p sidecar-proxy`. Review and commit the manifests, lockfile and changelog together. The old `--tag` option targeted the previous commit and is now rejected. The v0.1.1 artifacts contained 0.1.0. Leave that tag intact.
+**The 0.1.2 correction is already versioned.** Skip the bump for this release. Running it again would prepare 0.1.3. Leave v0.1.1 intact even though its packages contained 0.1.0.
+
+For future patches, run `pnpm run bump:patch --message "Short release note"` and `cargo check -p sidecar-proxy` once. Review and commit both manifests, the lockfile and the changelog together. Replace v0.1.2 in the examples with the intended tag. The bump script rejects `--tag` because tagging before commit points at the previous revision.
 
 After the Council gate, merge and verify green CI on the exact release commit. Check out that commit and run the following before separately authorizing a tag push.
 

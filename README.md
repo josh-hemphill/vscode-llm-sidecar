@@ -47,9 +47,9 @@ Press **F5** to launch the Extension Development Host.
 - [Open VSX](https://open-vsx.org/extension/jo-hemphill/llm-sidecar) (VSCodium and compatible editors)
 - [GitHub Releases](https://github.com/josh-hemphill/vscode-llm-sidecar/releases) VSIX or offline bundle (air-gapped)
 
-**After install**, verify the bundled server and download the bind model:
+**After install**, use the bundled CPU server or choose a different runtime.
 
-1. Run **LLM Sidecar: Download Llama Server** if replacing the bundled runtime (auto-detects CPU/CUDA/Vulkan/Metal).
+1. For the bundled server, skip to step 2. To install another build, edit the `llmSidecar.orchestrator` object in user settings. Clear `llamaServerBinaryPath`, set `llamaServerInstallDir` to a new, empty absolute directory you control, and choose `llamaServerVariant` (default `auto`). Run **LLM Sidecar: Download Llama Server**. Check the **LLM Sidecar** output channel for `llama-server installed at` with the new path and variant. A complete runtime in the destination skips the download. To return to the bundled server, clear both path settings and reload the window.
 2. Run **LLM Sidecar: Download Bind Model** — choose **Llama 3.2 3B** (default) or **Phi-4 mini** (US-compliant catalog only).
 3. Run **LLM Sidecar: Add First Endpoint** → choose **Corporate LLM (bind-and-return)**.
 4. Set API key, **Sync Language Models**, reload window, pick **LLM Sidecar** in chat.
