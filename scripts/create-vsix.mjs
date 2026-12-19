@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,9 +23,8 @@ const extraArgs = args.filter((a, i) => {
   return true;
 });
 
-const cmd = [
-  "pnpm",
-  "dlx",
+const vsceArgs = [
+  "--yes",
   "@vscode/vsce@4.1.1",
   "package",
   "--no-dependencies",
@@ -34,7 +33,11 @@ const cmd = [
   "--out",
   out,
   ...extraArgs,
-].join(" ");
+];
 
-execSync(cmd, { cwd: root, stdio: "inherit" });
+execFileSync("npx", vsceArgs, {
+  cwd: root,
+  stdio: "inherit",
+  shell: process.platform === "win32",
+});
 console.log(`create-vsix: ${out}`);
