@@ -1,5 +1,7 @@
 """Exercise packaging after the 0644 artifact download used in CI."""
+import json
 import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +12,19 @@ from release_guard import TARGETS, runtime
 
 
 class OfflineTests(unittest.TestCase):
+    def test_corrupt_offline_zip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "offline.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("README.txt", b"original")
+            path.write_bytes(path.read_bytes().replace(b"original", b"modified"))
+            result = subprocess.run(
+                [sys.executable, "scripts/release_guard.py", "v" + json.loads(
+                    Path("package.json").read_text())["version"], "--target", "linux-x64",
+                 "--offline", path], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Invalid archive", result.stderr)
+
     def test_downloaded_artifacts(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

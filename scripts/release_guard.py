@@ -39,10 +39,14 @@ def source_version(tag, root=Path(".")):
     return version
 
 
+def check_archive(archive):
+    names = archive.namelist()
+    require(len(names) == len(set(names)) and archive.testzip() is None, "Invalid archive")
+
+
 def verify(path, target, version):
     with zipfile.ZipFile(path) as archive:
-        names = archive.namelist()
-        require(len(names) == len(set(names)) and archive.testzip() is None, "Invalid archive")
+        check_archive(archive)
         pkg = json.loads(archive.read("extension/package.json"))
         require((pkg["publisher"], pkg["name"], pkg["version"]) == (PUBLISHER, NAME, version),
                 "Wrong embedded package")
@@ -145,6 +149,7 @@ if __name__ == "__main__":
     if args.offline:
         require(args.target, "Specify --target for offline verification")
         with zipfile.ZipFile(args.offline) as archive:
+            check_archive(archive)
             runtime(archive, args.target, "")
     if args.registry:
         readback(args.registry, version, [args.target] if args.target else TARGETS)

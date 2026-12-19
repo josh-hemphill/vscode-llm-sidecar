@@ -92,7 +92,7 @@ python3 scripts/release_guard.py v0.1.2
 python3 -B -m unittest discover -s scripts
 ```
 
-Push only the approved tag. The release workflow verifies four stable packages before creating the GitHub release. Eight independent jobs then publish one platform to one registry each. Each job checks public visibility up to six times.
+Push only the approved tag. The release workflow verifies four stable packages before creating the GitHub release. The `publish-marketplace` and `publish-open-vsx` jobs each run once per platform. Both use the existing `marketplace` environment. Each job installs only its own CLI and references only its own token. Each job checks public visibility up to six times.
 
 ### Partial publication
 

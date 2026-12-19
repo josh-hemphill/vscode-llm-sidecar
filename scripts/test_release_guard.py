@@ -96,6 +96,15 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(visible("marketplace", "linux-x64", "0.1.2"), expected)
                 self.assertEqual(json.loads(request.call_args.args[0].data)["flags"], 17)
 
+    @patch("release_guard.urllib.request.urlopen")
+    def test_open_vsx_channel(self, request):
+        stable = dict(version="0.1.2", targetPlatform="linux-x64", preRelease=False, downloadable=True)
+        for changes in ({}, dict(preRelease=True), dict(downloadable=False),
+                        dict(targetPlatform="darwin-x64"), dict(version="0.1.0")):
+            with self.subTest(changes=changes):
+                request.return_value = io.StringIO(json.dumps(stable | changes))
+                self.assertEqual(visible("open-vsx", "linux-x64", "0.1.2"), not changes)
+
     def test_all_visible(self):
         for registry in ("marketplace", "open-vsx"):
             output = io.StringIO()

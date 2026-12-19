@@ -179,12 +179,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  publish-registries:
+  publish-marketplace:
     needs: publish-release
     strategy:
       fail-fast: false
       matrix:
-        registry: [marketplace, open-vsx]
         platform: [linux-x64, win32-x64, darwin-x64, darwin-arm64]
     runs-on: ubuntu-latest
     environment: marketplace
@@ -201,17 +200,39 @@ jobs:
           name: llm-sidecar-vsix-${{ matrix.platform }}
           path: artifacts
       - run: python3 scripts/release_guard.py "$GITHUB_REF_NAME" --target ${{ matrix.platform }} --vsix artifacts/llm-sidecar-${{ matrix.platform }}.vsix
-      - if: matrix.registry == 'marketplace'
-        run: npm install -g @vscode/vsce@4.1.1
-      - if: matrix.registry == 'open-vsx'
-        run: npm install -g ovsx@1.4.0
-      - if: matrix.registry == 'marketplace'
+      - run: npm install -g @vscode/vsce@4.1.1
+      - name: Publish to marketplace
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: bash scripts/publish-marketplace.sh artifacts/llm-sidecar-${{ matrix.platform }}.vsix
-      - if: matrix.registry == 'open-vsx'
+      - name: Verify public listing
+        run: python3 scripts/release_guard.py "$GITHUB_REF_NAME" --registry marketplace --target ${{ matrix.platform }}
+
+  publish-open-vsx:
+    needs: publish-release
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux-x64, win32-x64, darwin-x64, darwin-arm64]
+    runs-on: ubuntu-latest
+    environment: marketplace
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v8
+        with:
+          name: llm-sidecar-vsix-${{ matrix.platform }}
+          path: artifacts
+      - run: python3 scripts/release_guard.py "$GITHUB_REF_NAME" --target ${{ matrix.platform }} --vsix artifacts/llm-sidecar-${{ matrix.platform }}.vsix
+      - run: npm install -g ovsx@1.4.0
+      - name: Publish to open-vsx
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: ovsx publish artifacts/llm-sidecar-${{ matrix.platform }}.vsix
       - name: Verify public listing
-        run: python3 scripts/release_guard.py "$GITHUB_REF_NAME" --registry ${{ matrix.registry }} --target ${{ matrix.platform }}
+        run: python3 scripts/release_guard.py "$GITHUB_REF_NAME" --registry open-vsx --target ${{ matrix.platform }}
