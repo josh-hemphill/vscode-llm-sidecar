@@ -116,7 +116,7 @@ See [SECURITY.md](SECURITY.md) for audit logging and DLP behavior.
 
 ## Packaging note
 
-GGUF models and platform `llama-server` binaries are large. The Marketplace VSIX ships `sidecar-proxy` and the runtime manifest; full binaries ship via **GitHub Releases** or on-demand download commands. US-compliant bind-model catalog: Meta Llama 3.2 3B and Microsoft Phi-4 mini only.
+Each platform VSIX includes the proxy, runtime manifest and minimal llama-server runtime. Download the bind model separately or supply a local GGUF file. US-compliant bind-model catalog: Meta Llama 3.2 3B and Microsoft Phi-4 mini only.
 
 See [docs/PUBLISHING.md](docs/PUBLISHING.md).
 

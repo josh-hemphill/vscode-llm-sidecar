@@ -49,17 +49,25 @@ def verify(path, target, version):
             require(identity.get(key) == value, f"Wrong VSIX {key}")
         require(not any(p.get("Id") == "Microsoft.VisualStudio.Code.PreRelease"
                         for p in manifest.findall(".//{*}Property")), "Expected stable VSIX")
-        prefix = f"extension/bin/{target}/"
-        suffix = ".exe" if target.startswith("win32") else ""
-        for name in ("sidecar-proxy", "llama-server"):
-            require(archive.getinfo(prefix + name + suffix).file_size, f"Empty {name}")
         require(archive.getinfo("extension/dist/extension.js").file_size, "Empty extension")
-        require(any(n.startswith(prefix) and "ggml" in n and
-                    re.search(r"\.(dll|dylib|so(\.\d+)*)$", n) and archive.getinfo(n).file_size
-                    for n in names), "Missing ggml library")
-        require(all(n.startswith(prefix) for n in names if n.startswith("extension/bin/")
-                    and not n.endswith(("/", ".gitkeep"))), "Unexpected binary directory")
+        runtime(archive, target, "extension/")
     print(target, version, hashlib.sha256(path.read_bytes()).hexdigest())
+
+
+def runtime(archive, target, root):
+    names = archive.namelist()
+    prefix = f"{root}bin/{target}/"
+    suffix = ".exe" if target.startswith("win32") else ""
+    for name in ("sidecar-proxy", "llama-server"):
+        entry = archive.getinfo(prefix + name + suffix)
+        require(entry.file_size, f"Empty {name}")
+        if not suffix:
+            require(entry.external_attr >> 16 & 0o100, f"Non-executable {name}")
+    require(any(n.startswith(prefix) and "ggml" in n and
+                re.search(r"\.(dll|dylib|so(\.\d+)*)$", n) and archive.getinfo(n).file_size
+                for n in names), "Missing ggml library")
+    require(all(n.startswith(prefix) for n in names if n.startswith(f"{root}bin/")
+                and not n.endswith(("/", ".gitkeep"))), "Unexpected binary directory")
 
 
 def visible(registry, target, version):
@@ -111,6 +119,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("tag")
     parser.add_argument("--target", choices=TARGETS)
+    parser.add_argument("--offline", type=Path)
     parser.add_argument("--vsix", type=Path)
     parser.add_argument("--registry", choices=("marketplace", "open-vsx"))
     args = parser.parse_args()
@@ -118,5 +127,9 @@ if __name__ == "__main__":
     if args.vsix:
         require(args.target, "Specify --target for VSIX verification")
         verify(args.vsix, args.target, version)
+    if args.offline:
+        require(args.target, "Specify --target for offline verification")
+        with zipfile.ZipFile(args.offline) as archive:
+            runtime(archive, args.target, "")
     if args.registry:
         readback(args.registry, version, [args.target] if args.target else TARGETS)

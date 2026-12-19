@@ -122,7 +122,7 @@ On timeout, distinguish query failures from absent listings. Check the publisher
 1. Extract `llm-sidecar-offline-<platform>-slim.zip`
 2. Install the matching platform VSIX from the GitHub Release, Marketplace, or Open VSX
 3. Copy `bin/` into the extension directory or set `llmSidecar.orchestrator.llamaServerBinaryPath`
-4. Run `node fetch-model.mjs --id default` with `HF_TOKEN` or pre-seed `.assets/models/` and set `llmSidecar.orchestrator.modelPath`
+4. Run `node scripts/fetch-model.mjs --id default` with `HF_TOKEN` or pre-seed `.assets/models/` and set `llmSidecar.orchestrator.modelPath`
 
 The offline bundle includes the same minimal llama-server runtime (server + shared libs) as the VSIX, not just the executable.
 

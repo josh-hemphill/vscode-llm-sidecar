@@ -14,7 +14,7 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Tag"):
             source_version("v0.1.1")
 
-    def fixture(self, target, package="0.1.2", manifest="0.1.2", library=True):
+    def fixture(self, target, package="0.1.2", manifest="0.1.2", library=True, executable=True):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         path = Path(folder.name) / "test.vsix"
@@ -27,7 +27,9 @@ class ReleaseTests(unittest.TestCase):
             archive.writestr("extension/dist/extension.js", "js")
             for binary in ("sidecar-proxy", "llama-server"):
                 suffix = ".exe" if target == "win32-x64" else ""
-                archive.writestr(f"extension/bin/{target}/{binary}{suffix}", "exe")
+                entry = zipfile.ZipInfo(f"extension/bin/{target}/{binary}{suffix}")
+                entry.external_attr = (0o755 if executable else 0o644) << 16
+                archive.writestr(entry, "exe")
             if library:
                 ext = {"linux": "so.0", "win32": "dll", "darwin": "dylib"}[target.split("-")[0]]
                 archive.writestr(f"extension/bin/{target}/ggml.{ext}", "lib")
@@ -43,6 +45,8 @@ class ReleaseTests(unittest.TestCase):
                     verify(self.fixture(target, manifest="0.1.0"), target, "0.1.2")
                 with self.assertRaisesRegex(ValueError, "ggml"):
                     verify(self.fixture(target, library=False), target, "0.1.2")
+        with self.assertRaisesRegex(ValueError, "Non-executable"):
+            verify(self.fixture("linux-x64", executable=False), "linux-x64", "0.1.2")
         with self.assertRaisesRegex(ValueError, "TargetPlatform"):
             verify(self.fixture("linux-x64"), "win32-x64", "0.1.2")
 
