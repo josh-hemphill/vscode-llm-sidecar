@@ -29,8 +29,12 @@ def source_version(tag, root=Path(".")):
     require((pkg["publisher"], pkg["name"]) == (PUBLISHER, NAME), "Wrong extension ID")
     cargo = tomllib.loads((root / "crates/sidecar-proxy/Cargo.toml").read_text())
     require(cargo["package"]["version"] == version, "Wrong Cargo version")
+    lock = tomllib.loads((root / "Cargo.lock").read_text())
+    versions = [pkg["version"] for pkg in lock["package"]
+                if pkg["name"] == "sidecar-proxy" and "source" not in pkg]
+    require(versions == [version], "Wrong Cargo.lock version")
     notes = (root / "CHANGELOG.md").read_text().splitlines()
-    require(next(line for line in notes if line.startswith("## ")) == f"## {version}",
+    require(next((line for line in notes if line.startswith("## ")), None) == f"## {version}",
             "Wrong changelog heading")
     return version
 
@@ -83,16 +87,27 @@ def visible(registry, target, version):
         return (data.get("version") == version and data.get("targetPlatform") == target
                 and not data.get("preRelease") and data.get("downloadable") is True)
     query = {"filters": [{"criteria": [{"filterType": 7, "value": f"{PUBLISHER}.{NAME}"}]}],
-             "flags": 1}
+             "flags": 1 | 16}  # Include versions and version properties
     request = urllib.request.Request(
         "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
         json.dumps(query).encode(), {"Content-Type": "application/json",
                                     "Accept": "application/json;api-version=7.1-preview.1"})
     with urllib.request.urlopen(request, timeout=10) as response:
         extensions = json.load(response)["results"][0]["extensions"]
-    return any(v["version"] == version and v.get("targetPlatform") == target
-               for e in extensions if e["extensionName"] == NAME and
-               e["publisher"]["publisherName"] == PUBLISHER for v in e["versions"])
+    for extension in extensions:
+        if (extension["extensionName"] != NAME or
+                extension["publisher"]["publisherName"] != PUBLISHER):
+            continue
+        for item in extension["versions"]:
+            if item["version"] != version or item.get("targetPlatform") != target:
+                continue
+            properties = item.get("properties")
+            if isinstance(properties, list) and not any(
+                prop["key"] == "Microsoft.VisualStudio.Code.PreRelease"
+                and str(prop["value"]).lower() != "false" for prop in properties
+            ):
+                return True
+    return False
 
 
 def readback(registry, version, targets, lookup=visible, sleep=time.sleep):
