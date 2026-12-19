@@ -26,12 +26,13 @@ Press **F5** to launch the Extension Development Host. Do **not** install the re
 
 ### Installing a VSIX build
 
+Follow the [local packaging and verification steps](PUBLISHING.md#build-a-local-vsix). Install the verified file for your platform. For Linux x64, run the following from the checkout root.
+
 ```bash
-pnpm run create-vsix
-code --install-extension llm-sidecar-0.1.0.vsix
+code --install-extension llm-sidecar-linux-x64.vsix
 ```
 
-The VSIX ships `sidecar-proxy` only (~7 MB). Use **Download Llama Server** after install. Dev models in `.assets/models/` are picked up automatically.
+The VSIX includes the proxy, llama-server and its shared libraries. Use **LLM Sidecar: Download Bind Model** or set `modelPath` in the `llmSidecar.orchestrator` settings object to an existing GGUF file.
 
 ## Asset scripts
 

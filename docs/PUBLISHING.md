@@ -45,26 +45,21 @@ extension/
 
 The minimal llama runtime includes `llama-server` (or `llama-server.exe`) plus **all** shared libraries (`*.dll`, `*.so*`, `*.dylib`). Extra llama.cpp executables (`llama-cli`, `llama-bench`, etc.) are not bundled.
 
-Verify locally:
+## Build a local VSIX
+
+Start in a clean checkout on Linux x64 with Node.js 26, npm, pnpm 11.6.0, stable Rust, Python 3.11+ and tar on your PATH. This example packages the bundled CPU runtime without downloading a GGUF model.
 
 ```bash
+pnpm install --frozen-lockfile
 pnpm run build
-node scripts/layout-release-binaries.mjs artifacts/linux-x64 --platform linux-x64
-pnpm run create-vsix -- --target linux-x64
+node scripts/fetch-llama-server.mjs --variant cpu --platform linux-x64
+node scripts/create-vsix.mjs --target linux-x64
 python3 scripts/release_guard.py v0.1.2 --target linux-x64 --vsix llm-sidecar-linux-x64.vsix
 ```
 
-Confirm `bin/<platform>/` contains `sidecar-proxy` and the minimal llama-server runtime (not the full llama.cpp archive). CI verifies each archive before upload and again before publishing.
+The guard prints the platform, version and SHA-256 digest on success. To build on another supported host, substitute its platform ID throughout and use the archive tools for that OS. The build compiles for the host. Changing the VSIX target alone does not cross-compile the proxy.
 
-## VSIX (local build)
-
-```bash
-pnpm run build
-node scripts/layout-release-binaries.mjs artifacts/<platform> --platform <platform>
-node scripts/create-vsix.mjs --target <platform>
-```
-
-Release VSIXes are built by [.github/workflows/release.yml](../.github/workflows/release.yml) on `v*` tags (matrix over all four platforms).
+Only CI uses `layout-release-binaries.mjs` to stage downloaded build artifacts. Release VSIXes are built by [.github/workflows/release.yml](../.github/workflows/release.yml) on `v*` tags (matrix over all four platforms).
 
 ## Install links
 
