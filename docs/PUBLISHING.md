@@ -33,7 +33,6 @@ After `vsce package --target <platform>`, each VSIX should contain **only that p
 ```
 extension/
   dist/extension.js
-  dist/extension.js.map
   assets/runtime-manifest.json
   bin/linux-x64/sidecar-proxy          # example: linux-x64 VSIX only
   bin/linux-x64/llama-server
@@ -46,26 +45,21 @@ extension/
 
 The minimal llama runtime includes `llama-server` (or `llama-server.exe`) plus **all** shared libraries (`*.dll`, `*.so*`, `*.dylib`). Extra llama.cpp executables (`llama-cli`, `llama-bench`, etc.) are not bundled.
 
-Verify locally:
+## Build a local VSIX
+
+Start in a clean checkout on Linux x64 with Node.js 26, npm, pnpm 11.6.0, stable Rust, Python 3.11+ and tar on your PATH. This example packages the bundled CPU runtime without downloading a GGUF model.
 
 ```bash
+pnpm install --frozen-lockfile
 pnpm run build
-node scripts/layout-release-binaries.mjs artifacts/linux-x64 --platform linux-x64
-pnpm run create-vsix -- --target linux-x64
-npx @vscode/vsce ls --tree llm-sidecar-linux-x64.vsix
+node scripts/fetch-llama-server.mjs --variant cpu --platform linux-x64
+node scripts/create-vsix.mjs --target linux-x64
+python3 scripts/release_guard.py v0.1.2 --target linux-x64 --vsix llm-sidecar-linux-x64.vsix
 ```
 
-Confirm `bin/<platform>/` contains `sidecar-proxy` and the minimal llama-server runtime (not the full llama.cpp archive). CI runs `vsce ls --tree` per platform before marketplace publish.
+The guard prints the platform, version and SHA-256 digest on success. To build on another supported host, substitute its platform ID throughout and use the archive tools for that OS. The build compiles for the host. Changing the VSIX target alone does not cross-compile the proxy.
 
-## VSIX (local build)
-
-```bash
-pnpm run build
-node scripts/layout-release-binaries.mjs artifacts/<platform> --platform <platform>
-node scripts/create-vsix.mjs --target <platform>
-```
-
-Release VSIXes are built by [.github/workflows/release.yml](../.github/workflows/release.yml) on `v*` tags (matrix over all four platforms).
+Only CI uses `layout-release-binaries.mjs` to stage downloaded build artifacts. Release VSIXes are built by [.github/workflows/release.yml](../.github/workflows/release.yml) on `v*` tags (matrix over all four platforms).
 
 ## Install links
 
@@ -87,40 +81,29 @@ Release VSIXes are built by [.github/workflows/release.yml](../.github/workflows
 
 ### CI trigger
 
-Bump versions before tagging:
+**The 0.1.2 correction is already versioned.** Skip the bump for this release. Running it again would prepare 0.1.3. Leave v0.1.1 intact even though its packages contained 0.1.0.
+
+For future patches, run `pnpm run bump:patch --message "Short release note"` and `cargo check -p sidecar-proxy` once. Review and commit both manifests, the lockfile and the changelog together. Replace v0.1.2 in the examples with the intended tag. The bump script rejects `--tag` because tagging before commit points at the previous revision.
+
+After the Council gate, merge and verify green CI on the exact release commit. Check out that commit and run the following before separately authorizing a tag push.
 
 ```bash
-pnpm run bump:patch -- --message "Short release note"
-# or: pnpm run bump:minor / pnpm run bump:major
-# or: pnpm run bump:version -- 1.2.3 --message "..."
-git add package.json crates/sidecar-proxy/Cargo.toml CHANGELOG.md
-git commit -m "chore: release vX.Y.Z"
-git tag vX.Y.Z
-git push && git push --tags
+python3 scripts/release_guard.py v0.1.2
+python3 -B -m unittest discover -s scripts
 ```
 
-`scripts/bump-version.mjs` keeps `package.json`, `crates/sidecar-proxy/Cargo.toml`, and `CHANGELOG.md` in sync. Add `--tag` to create the git tag after bumping (still requires commit + push). Use `--dry-run` to preview.
+Push only the approved tag. The release workflow verifies four stable packages before creating the GitHub release. The `publish-marketplace` and `publish-open-vsx` jobs each run once per platform. Both use the existing `marketplace` environment. Each job installs only its own CLI and references only its own token. Each job checks public visibility up to six times.
 
-Push a version tag (e.g. `v0.1.0`). The `publish-registries` job in `release.yml` (matrix over platforms):
+### Partial publication
 
-1. Downloads `llm-sidecar-vsix-<platform>` from `package-vsix`
-2. Verifies contents with `vsce ls --tree`
-3. Publishes each platform VSIX to Visual Studio Marketplace (unsigned) via `scripts/publish-marketplace.sh`
-4. Publishes each platform VSIX to Open VSX as a **stable** release (no `--pre-release`)
-
-`publish-registries` runs in parallel with `publish-release` (GitHub Release assets). Both depend on `package-vsix`.
-
-### Manual publish fallback
+Run both checks from the tagged checkout to list missing targets.
 
 ```bash
-export VSCE_PAT=…
-export OVSX_PAT=…
-pnpm run create-vsix -- --target linux-x64
-bash scripts/publish-marketplace.sh llm-sidecar-linux-x64.vsix
-ovsx publish llm-sidecar-linux-x64.vsix -p "$OVSX_PAT"
+python3 scripts/release_guard.py v0.1.2 --registry marketplace
+python3 scripts/release_guard.py v0.1.2 --registry open-vsx
 ```
 
-Repeat for each supported platform VSIX.
+On timeout, distinguish query failures from absent listings. Check the publisher dashboard and wait for indexing before retrying. Compare the GitHub release SHA-256 with the packaging job and verify the downloaded VSIX with `--target linux-x64 --vsix llm-sidecar-linux-x64.vsix` (substitute the affected platform). Rerun only the failed matrix job for a confirmed missing target using the original artifact. Never rerun a successful upload to resolve a readback failure. Recheck both registries and smoke-install each target. If an incorrect version is already public, prepare a new patch.
 
 ## Release assets (GitHub)
 
@@ -136,7 +119,7 @@ Repeat for each supported platform VSIX.
 1. Extract `llm-sidecar-offline-<platform>-slim.zip`
 2. Install the matching platform VSIX from the GitHub Release, Marketplace, or Open VSX
 3. Copy `bin/` into the extension directory or set `llmSidecar.orchestrator.llamaServerBinaryPath`
-4. Run `node fetch-model.mjs --id default` with `HF_TOKEN` or pre-seed `.assets/models/` and set `llmSidecar.orchestrator.modelPath`
+4. Run `node scripts/fetch-model.mjs --id default` with `HF_TOKEN` or pre-seed `.assets/models/` and set `llmSidecar.orchestrator.modelPath`
 
 The offline bundle includes the same minimal llama-server runtime (server + shared libs) as the VSIX, not just the executable.
 

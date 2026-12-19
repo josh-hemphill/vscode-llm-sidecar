@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { keepLlamaRuntimeFile } from "./llama-runtime-files.mjs";
@@ -38,6 +38,10 @@ const walk = (dir) => {
     }
     const dest = join(destDir, name);
     cpSync(full, dest);
+    // Artifact transfer normalizes Unix file permissions to 0644.
+    if (!platform.startsWith("win32-") && ["sidecar-proxy", "llama-server"].includes(name)) {
+      chmodSync(dest, 0o755);
+    }
     copied += 1;
     console.log(`layout-release-binaries: ${dest}`);
   }

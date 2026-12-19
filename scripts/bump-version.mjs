@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,7 +61,7 @@ export const resolveNextVersion = (args, current) => {
   );
   const target = positional[0];
   if (!target) {
-    throw new Error("Usage: bump-version.mjs <patch|minor|major|X.Y.Z> [--message text] [--tag] [--dry-run]");
+    throw new Error("Usage: bump-version.mjs <patch|minor|major|X.Y.Z> [--message text] [--dry-run]");
   }
   if (target === "patch" || target === "minor" || target === "major") {
     return bumpVersion(current, target);
@@ -127,6 +126,7 @@ const createTag = hasFlag("--tag");
 const message = getFlag("--message") ?? getFlag("-m") ?? "TBD";
 
 try {
+  if (createTag) throw new Error("--tag is unsafe before commit. Tag the approved release commit separately.");
   const current = readCurrentVersion();
   const next = resolveNextVersion(args, current);
   if (next === current) {
@@ -144,14 +144,7 @@ try {
   updateChangelog(next, message);
   console.log("bump-version: updated package.json, Cargo.toml, CHANGELOG.md");
 
-  if (createTag) {
-    const tag = `v${next}`;
-    execSync(`git tag ${tag}`, { cwd: root, stdio: "inherit" });
-    console.log(`bump-version: created tag ${tag}`);
-    console.log(`Next: git add -A && git commit -m "chore: release v${next}" && git push && git push --tags`);
-  } else {
-    console.log(`Next: review changes, commit, then git tag v${next} && git push --tags`);
-  }
+  console.log(`Next: refresh Cargo.lock, review and commit. Tag v${next} on the approved release commit only.`);
 } catch (err) {
   console.error(`bump-version: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);

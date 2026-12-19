@@ -37,3 +37,4 @@ pnpm-workspace.yaml
 .gitignore
 .gitattributes
 *.vsix
+bin/sidecar-proxy*

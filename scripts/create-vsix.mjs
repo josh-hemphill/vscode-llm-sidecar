@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,10 +23,9 @@ const extraArgs = args.filter((a, i) => {
   return true;
 });
 
-const cmd = [
-  "pnpm",
-  "dlx",
-  "@vscode/vsce",
+const vsceArgs = [
+  "--yes",
+  "@vscode/vsce@4.1.1",
   "package",
   "--no-dependencies",
   "--target",
@@ -34,7 +33,15 @@ const cmd = [
   "--out",
   out,
   ...extraArgs,
-].join(" ");
+];
 
-execSync(cmd, { cwd: root, stdio: "inherit" });
+// Windows ships npx as a command shim. Run its JS entry directly so
+// paths containing spaces and forwarded arguments never pass through cmd.
+const options = { cwd: root, stdio: "inherit" };
+if (process.platform === "win32") {
+  const cli = join(dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+  execFileSync(process.execPath, [cli, ...vsceArgs], options);
+} else {
+  execFileSync("npx", vsceArgs, options);
+}
 console.log(`create-vsix: ${out}`);
