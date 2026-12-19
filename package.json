@@ -2,7 +2,7 @@
   "name": "llm-sidecar",
   "displayName": "LLM Sidecar",
   "description": "Bind-and-return tool orchestration for Copilot BYOK: local llama.cpp sidecar synthesizes tool calls so upstream models only reason in prose; Copilot executes tools with Human-in-the-Loop approval.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "jo-hemphill",
   "icon": "media/icon.png",
   "license": "MIT",

@@ -33,7 +33,6 @@ After `vsce package --target <platform>`, each VSIX should contain **only that p
 ```
 extension/
   dist/extension.js
-  dist/extension.js.map
   assets/runtime-manifest.json
   bin/linux-x64/sidecar-proxy          # example: linux-x64 VSIX only
   bin/linux-x64/llama-server
@@ -52,10 +51,10 @@ Verify locally:
 pnpm run build
 node scripts/layout-release-binaries.mjs artifacts/linux-x64 --platform linux-x64
 pnpm run create-vsix -- --target linux-x64
-npx @vscode/vsce ls --tree llm-sidecar-linux-x64.vsix
+python3 scripts/release_guard.py v0.1.2 --target linux-x64 --vsix llm-sidecar-linux-x64.vsix
 ```
 
-Confirm `bin/<platform>/` contains `sidecar-proxy` and the minimal llama-server runtime (not the full llama.cpp archive). CI runs `vsce ls --tree` per platform before marketplace publish.
+Confirm `bin/<platform>/` contains `sidecar-proxy` and the minimal llama-server runtime (not the full llama.cpp archive). CI verifies each archive before upload and again before publishing.
 
 ## VSIX (local build)
 
@@ -87,40 +86,27 @@ Release VSIXes are built by [.github/workflows/release.yml](../.github/workflows
 
 ### CI trigger
 
-Bump versions before tagging:
+Run `pnpm run bump:patch --message "Short release note"` and `cargo check -p sidecar-proxy`. Review and commit the manifests, lockfile and changelog together. The old `--tag` option targeted the previous commit and is now rejected. The v0.1.1 artifacts contained 0.1.0. Leave that tag intact.
+
+After the Council gate, merge and verify green CI on the exact release commit. Check out that commit and run the following before separately authorizing a tag push.
 
 ```bash
-pnpm run bump:patch -- --message "Short release note"
-# or: pnpm run bump:minor / pnpm run bump:major
-# or: pnpm run bump:version -- 1.2.3 --message "..."
-git add package.json crates/sidecar-proxy/Cargo.toml CHANGELOG.md
-git commit -m "chore: release vX.Y.Z"
-git tag vX.Y.Z
-git push && git push --tags
+python3 scripts/release_guard.py v0.1.2
+python3 -B -m unittest discover -s scripts
 ```
 
-`scripts/bump-version.mjs` keeps `package.json`, `crates/sidecar-proxy/Cargo.toml`, and `CHANGELOG.md` in sync. Add `--tag` to create the git tag after bumping (still requires commit + push). Use `--dry-run` to preview.
+Push only the approved tag. The release workflow verifies four stable packages before creating the GitHub release. Eight independent jobs then publish one platform to one registry each. Each job checks public visibility up to six times.
 
-Push a version tag (e.g. `v0.1.0`). The `publish-registries` job in `release.yml` (matrix over platforms):
+### Partial publication
 
-1. Downloads `llm-sidecar-vsix-<platform>` from `package-vsix`
-2. Verifies contents with `vsce ls --tree`
-3. Publishes each platform VSIX to Visual Studio Marketplace (unsigned) via `scripts/publish-marketplace.sh`
-4. Publishes each platform VSIX to Open VSX as a **stable** release (no `--pre-release`)
-
-`publish-registries` runs in parallel with `publish-release` (GitHub Release assets). Both depend on `package-vsix`.
-
-### Manual publish fallback
+Run both checks from the tagged checkout to list missing targets.
 
 ```bash
-export VSCE_PAT=…
-export OVSX_PAT=…
-pnpm run create-vsix -- --target linux-x64
-bash scripts/publish-marketplace.sh llm-sidecar-linux-x64.vsix
-ovsx publish llm-sidecar-linux-x64.vsix -p "$OVSX_PAT"
+python3 scripts/release_guard.py v0.1.2 --registry marketplace
+python3 scripts/release_guard.py v0.1.2 --registry open-vsx
 ```
 
-Repeat for each supported platform VSIX.
+On timeout, distinguish query failures from absent listings. Check the publisher dashboard and wait for indexing before retrying. Compare the GitHub release SHA-256 with the packaging job and verify the downloaded VSIX with `--target linux-x64 --vsix llm-sidecar-linux-x64.vsix` (substitute the affected platform). Rerun only the failed matrix job for a confirmed missing target using the original artifact. Never rerun a successful upload to resolve a readback failure. Recheck both registries and smoke-install each target. If an incorrect version is already public, prepare a new patch.
 
 ## Release assets (GitHub)
 

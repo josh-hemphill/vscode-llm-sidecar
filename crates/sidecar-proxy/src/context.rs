@@ -103,7 +103,7 @@ pub fn gather_context(
         ));
     }
 
-    snippets.sort_by(|a, b| b.0.cmp(&a.0));
+    snippets.sort_by_key(|a| std::cmp::Reverse(a.0));
     let overview = build_project_overview(&roots, (budget / 4).min(MAX_OVERVIEW_CHARS));
     let key_files = build_key_project_files(&roots, 800);
     let file_types = build_file_type_summary(&roots, 400);

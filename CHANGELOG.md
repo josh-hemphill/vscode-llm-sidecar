@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Correct the v0.1.1 release that packaged 0.1.0. Verify versions and platform binaries before publication.
+
 ## 0.1.1
 
 - Optimize llama args, fix prompt, fix bundle

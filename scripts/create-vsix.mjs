@@ -26,7 +26,7 @@ const extraArgs = args.filter((a, i) => {
 const cmd = [
   "pnpm",
   "dlx",
-  "@vscode/vsce",
+  "@vscode/vsce@4.1.1",
   "package",
   "--no-dependencies",
   "--target",

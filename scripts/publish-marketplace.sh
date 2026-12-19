@@ -13,4 +13,4 @@ if [[ ! -f "$VSIX" ]]; then
   exit 1
 fi
 
-vsce publish --packagePath "$VSIX" --pat "$VSCE_PAT"
+vsce publish --packagePath "$VSIX"

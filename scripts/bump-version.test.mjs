@@ -53,3 +53,10 @@ test("updateChangelog inserts new section", () => {
   assert.ok(text.startsWith("# Changelog\n\n## 1.0.1\n\n- Fix bug\n\n## 1.0.0"));
   rmSync(dir, { recursive: true, force: true });
 });
+
+test("rejects the old --tag path before changing files", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const result = spawnSync(process.execPath, ["scripts/bump-version.mjs", "patch", "--tag", "--dry-run"], { encoding: "utf8" });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /unsafe before commit/);
+});
